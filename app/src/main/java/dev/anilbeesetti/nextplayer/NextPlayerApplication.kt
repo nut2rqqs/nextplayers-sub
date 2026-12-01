@@ -4,7 +4,9 @@ import android.app.Application
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import dev.anilbeesetti.nextplayer.aisubs.AiSubtitleProviderImpl
 import dev.anilbeesetti.nextplayer.core.common.Logger
+import dev.anilbeesetti.nextplayer.feature.player.ai.AiSubtitleHook
 import dev.anilbeesetti.nextplayer.core.common.di.DiQualifiers
 import dev.anilbeesetti.nextplayer.core.data.repository.NetworkConnectionRepository
 import dev.anilbeesetti.nextplayer.core.media.network.keys.SshKeyStore
@@ -37,6 +39,8 @@ class NextPlayerApplication :
             allowOverride(override = false)
             androidContext(androidContext = this@NextPlayerApplication)
         }
+        // AI subtitles: engine lives in :app, the player UI only sees the AiSubtitleProvider interface.
+        AiSubtitleHook.provider = AiSubtitleProviderImpl(this)
         applicationScope.launch {
             runCatching {
                 initializeSshKeyStore(
