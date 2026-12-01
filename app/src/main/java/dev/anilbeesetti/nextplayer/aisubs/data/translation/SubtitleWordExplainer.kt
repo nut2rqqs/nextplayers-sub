@@ -42,14 +42,9 @@ class SubtitleWordExplainer(private val settingsStore: ApiKeySettingsStore) {
 
         val fb = settingsStore.getFallbackConfig()
         if (fb.apiKeys.isNotEmpty() && fb.modelId.isNotBlank()) {
-            val key = fb.apiKeys[(counter.getAndIncrement() and Int.MAX_VALUE) % fb.apiKeys.size]
-            callExplainApi(
-                url = fb.endpointUrl,
-                key = key,
-                model = fb.modelId,
-                disableReasoning = false,
-                sourceText = cue.sourceText
-            )?.let { return@withContext it }
+            for (key in fb.apiKeys) {
+                callGeminiExplain(key, fb.modelId, cue.sourceText)?.let { return@withContext it }
+            }
         }
 
         WordBreakdownResult(
@@ -58,6 +53,31 @@ class SubtitleWordExplainer(private val settingsStore: ApiKeySettingsStore) {
             vocabList = emptyList()
         )
     }
+
+    private fun callGeminiExplain(key: String, model: String, sourceText: String): WordBreakdownResult? = runCatching {
+        val prompt = """Analyze this CJK dialogue line for a Thai learner without censoring slang:
+"$sourceText"
+Return strictly JSON object with keys: reading (romanization), meaning_th (natural Thai), words (array of strings formatted "คำศัพท์ (คำอ่าน) = ความหมายไทย").""".trimIndent()
+        val body = buildJsonObject {
+            putJsonArray("contents") { add(buildJsonObject { putJsonArray("parts") { add(buildJsonObject { put("text", prompt) }) } }) }
+            putJsonObject("generationConfig") { put("temperature", 0.3); put("responseMimeType", "application/json") }
+        }.toString()
+        val req = Request.Builder().url("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
+            .addHeader("x-goog-api-key", key).post(body.toRequestBody(mediaType)).build()
+        client.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) return@runCatching null
+            val raw = resp.body?.string() ?: return@runCatching null
+            val content = json.parseToJsonElement(raw).jsonObject["candidates"]?.jsonArray?.firstOrNull()
+                ?.jsonObject?.get("content")?.jsonObject?.get("parts")?.jsonArray?.firstOrNull()
+                ?.jsonObject?.get("text")?.jsonPrimitive?.contentOrNull ?: return@runCatching null
+            val obj = json.parseToJsonElement(content).jsonObject
+            val reading = obj["reading"]?.jsonPrimitive?.contentOrNull ?: ""
+            val meaning = obj["meaning_th"]?.jsonPrimitive?.contentOrNull ?: ""
+            val words = obj["words"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull } ?: emptyList()
+            if (reading.isBlank() && words.isEmpty()) null else WordBreakdownResult(reading, meaning, words)
+        }
+    }.getOrNull()
+
 
     private fun callExplainApi(
         url: String,
