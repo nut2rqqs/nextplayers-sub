@@ -17,6 +17,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -44,6 +46,8 @@ fun AiSettingsForm(
     var glossary by remember { mutableStateOf(initial.glossary) }
     var showKeys by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf(false) }
+    var testResult by remember { mutableStateOf<String?>(null) }
+    val uiScope = rememberCoroutineScope()
 
     fun current() = AiKeySettings(
         groqKeys = groqKeys,
@@ -157,6 +161,12 @@ fun AiSettingsForm(
                 onDone()
             }) { Text("บันทึก + แปลคลิปนี้ใหม่") }
         }
+        OutlinedButton(onClick = {
+            provider.saveSettings(current())
+            testResult = "กำลังทดสอบ..."
+            uiScope.launch { testResult = provider.testConnection() }
+        }) { Text("บันทึก + ทดสอบการเชื่อมต่อ") }
+        testResult?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         if (saved) {
             Text("บันทึกแล้ว", style = MaterialTheme.typography.bodySmall)
         }

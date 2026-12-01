@@ -93,6 +93,31 @@ class HybridGroqTranslator(
         result
     }
 
+    /** Sends one tiny request to Groq and (if configured) the fallback; returns a human-readable report. */
+    suspend fun testConnection(): String = withContext(Dispatchers.IO) {
+        val sample = listOf(SubtitleCue(0, 0L, 1000L, "こんにちは"))
+        val lines = mutableListOf<String>()
+        val groqKeys = settingsStore.getParsedGroqKeys()
+        if (groqKeys.isEmpty()) {
+            lines += "Groq: ยังไม่ได้ใส่ key"
+        } else {
+            val model = settingsStore.getGroqModel()
+            val (code, out) = executeSingleRequest(
+                "https://api.groq.com/openai/v1/chat/completions", groqKeys.first(), model,
+                model.contains("qwen", ignoreCase = true), sample, emptyList(),
+            )
+            lines += "Groq ($model): " + if (out.isNotEmpty()) "OK → ${out.values.first()}" else "ล้มเหลว HTTP $code"
+        }
+        val fb = settingsStore.getFallbackConfig()
+        if (fb.apiKeys.isEmpty() || fb.modelId.isBlank()) {
+            lines += "Fallback: ยังไม่ได้ตั้งค่า"
+        } else {
+            val (code, out) = executeSingleRequest(fb.endpointUrl, fb.apiKeys.first(), fb.modelId, false, sample, emptyList())
+            lines += "Fallback (${fb.modelId}): " + if (out.isNotEmpty()) "OK → ${out.values.first()}" else "ล้มเหลว HTTP $code"
+        }
+        lines.joinToString("\n")
+    }
+
     private fun callWithKeyRotation(
         keys: List<String>,
         counter: AtomicInteger,

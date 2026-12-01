@@ -100,6 +100,9 @@ interface AiSubtitleProvider {
     /** Adds the current video to the background queue (whole file, keeps running after leaving the player). */
     fun enqueueCurrentInBackground()
 
+    /** Tries a one-line translation with the saved keys; returns a multi-line report. */
+    suspend fun testConnection(): String
+
     fun loadSettings(): AiKeySettings
 
     fun saveSettings(settings: AiKeySettings)

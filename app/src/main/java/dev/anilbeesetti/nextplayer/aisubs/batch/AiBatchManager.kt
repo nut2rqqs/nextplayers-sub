@@ -172,6 +172,10 @@ class AiBatchManager private constructor(private val context: Context) {
         val id = job.id
         patch(id) { copy(status = BatchStatus.RUNNING, detail = "เริ่มทำงาน...") }
         try {
+            while (prefs.wifiOnly && !isUnmetered()) {
+                patch(id) { copy(detail = "รอ Wi-Fi (ตั้งค่าให้ทำงานเฉพาะ Wi-Fi)") }
+                kotlinx.coroutines.delay(5_000L)
+            }
             if (!downloader.checkInstalled()) {
                 patch(id) { copy(detail = "กำลังดาวน์โหลดโมเดล (~228 MB)...") }
                 downloader.downloadSenseVoiceModel(onComplete = {})
@@ -233,6 +237,12 @@ class AiBatchManager private constructor(private val context: Context) {
     @Synchronized
     private fun ensurePipeline(): SenseVoicePipeline =
         pipeline ?: SenseVoicePipeline(context, modelDir, translator, scope).also { pipeline = it }
+
+    private fun isUnmetered(): Boolean {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+    }
 
     private fun patch(id: Long, change: BatchJob.() -> BatchJob) {
         val before = _jobs.value.firstOrNull { it.id == id }

@@ -41,6 +41,11 @@ class BatchPrefs(context: Context) {
         get() = prefs.getString("custom_tree", null)
         set(v) = prefs.edit().putString("custom_tree", v).apply()
 
+    /** Only run the queue on an unmetered (Wi-Fi) network. */
+    var wifiOnly: Boolean
+        get() = prefs.getBoolean("wifi_only", false)
+        set(v) = prefs.edit().putBoolean("wifi_only", v).apply()
+
     var autoSave: Boolean
         get() = prefs.getBoolean("auto_save", true)
         set(v) = prefs.edit().putBoolean("auto_save", v).apply()

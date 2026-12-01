@@ -56,6 +56,15 @@ class AiSubtitleProviderImpl(context: Context) : AiSubtitleProvider {
     override val cues: StateFlow<List<AiCue>> = _cues.asStateFlow()
     override val status: StateFlow<String> = _status.asStateFlow()
 
+    init {
+        // Every status change (incl. HTTP/translation errors) goes to the log screen.
+        scope.launch {
+            _status.collect { st ->
+                if (st.contains("HTTP") || st.contains("ผิดพลาด") || st.contains("ไม่ครบ")) AiLog.e("player: $st") else AiLog.i("player: $st")
+            }
+        }
+    }
+
     private val _display = MutableStateFlow(loadDisplay())
     override val display: StateFlow<AiDisplaySettings> = _display.asStateFlow()
 
@@ -168,6 +177,10 @@ class AiSubtitleProviderImpl(context: Context) : AiSubtitleProvider {
         contextPreset = settingsStore.getContextPreset(),
         glossary = settingsStore.getGlossaryText(),
     )
+
+    override suspend fun testConnection(): String =
+        runCatching { translator.testConnection() }.getOrElse { "ผิดพลาด: ${it.message}" }
+            .also { AiLog.i("test connection: ${it.replace('\n', ' | ')}") }
 
     override fun saveSettings(settings: AiKeySettings) {
         settingsStore.saveSettings(

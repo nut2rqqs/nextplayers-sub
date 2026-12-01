@@ -69,6 +69,7 @@ fun AiBatchScreen(onNavigateUp: () -> Unit) {
     var format by remember { mutableStateOf(prefs.format) }
     var mode by remember { mutableStateOf(prefs.saveMode) }
     var autoSave by remember { mutableStateOf(prefs.autoSave) }
+    var wifiOnly by remember { mutableStateOf(prefs.wifiOnly) }
     var hasAllFiles by remember { mutableStateOf(hasAllFilesAccess()) }
 
     var treeUri by remember { mutableStateOf(prefs.customTreeUri) }
@@ -166,6 +167,14 @@ fun AiBatchScreen(onNavigateUp: () -> Unit) {
                         ) {
                             Text("บันทึก SRT อัตโนมัติเมื่อแปลเสร็จ", Modifier.weight(1f))
                             Switch(checked = autoSave, onCheckedChange = { autoSave = it; prefs.autoSave = it })
+                        }
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text("ทำงานเฉพาะตอนใช้ Wi-Fi", Modifier.weight(1f))
+                            Switch(checked = wifiOnly, onCheckedChange = { wifiOnly = it; prefs.wifiOnly = it })
                         }
                     }
                 }
