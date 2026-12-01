@@ -61,19 +61,16 @@ class HybridGroqTranslator(
         val missingAfterGroq = batch.filter { !result.containsKey(it.id) }
         if (missingAfterGroq.isEmpty()) return@withContext result
 
-        // ชั้นที่ 2: คีย์สำรอง 18+ Uncensored (เช่น OpenRouter)
+        // Layer 2: native Gemini fallback (no OpenRouter-compatible endpoint).
         val fb = settingsStore.getFallbackConfig()
         if (fb.apiKeys.isNotEmpty() && fb.modelId.isNotBlank()) {
-            val fbOut = callWithKeyRotation(
-                keys = fb.apiKeys,
-                counter = fallbackRoundRobin,
-                url = fb.endpointUrl,
-                model = fb.modelId,
-                disableGroqReasoning = false,
-                cues = missingAfterGroq,
-                contextLines = previousContextLines
-            )
-            result.putAll(fbOut)
+            for (key in fb.apiKeys) {
+                val fbOut = callGemini(key, fb.modelId, missingAfterGroq, previousContextLines)
+                if (fbOut.isNotEmpty()) {
+                    result.putAll(fbOut)
+                    break
+                }
+            }
         }
 
         result
@@ -96,13 +93,59 @@ class HybridGroqTranslator(
         }
         val fb = settingsStore.getFallbackConfig()
         if (fb.apiKeys.isEmpty() || fb.modelId.isBlank()) {
-            lines += "Fallback: ยังไม่ได้ตั้งค่า"
+            lines += "Gemini: ยังไม่ได้ตั้งค่า"
         } else {
-            val (code, out) = executeSingleRequest(fb.endpointUrl, fb.apiKeys.first(), fb.modelId, false, sample, emptyList())
-            lines += "Fallback (${fb.modelId}): " + if (out.isNotEmpty()) "OK → ${out.values.first()}" else "ล้มเหลว HTTP $code"
+            val out = callGemini(fb.apiKeys.first(), fb.modelId, sample, emptyList())
+            lines += "Gemini (${fb.modelId}): " + if (out.isNotEmpty()) "OK → ${out.values.first()}" else "ล้มเหลว (ตรวจ key/model หรือเครือข่าย)"
         }
         lines.joinToString("\n")
     }
+ 
+    private fun callGemini(
+        key: String,
+        model: String,
+        cues: List<SubtitleCue>,
+        contextLines: List<String>
+    ): Map<Int, String> = runCatching {
+        val inputObj = buildJsonObject { cues.forEach { put(it.id.toString(), it.sourceText) } }.toString()
+        val ctx = if (contextLines.isNotEmpty()) "Context:\n" + contextLines.takeLast(3).joinToString("\n") + "\n\n" else ""
+        val prompt = settingsStore.getCustomPrompt() +
+            "\nReturn valid JSON with identical keys only (same keys as the input object, values are Thai translations).\n\n" +
+            ctx + inputObj
+        val body = buildJsonObject {
+            putJsonArray("contents") {
+                add(buildJsonObject {
+                    putJsonArray("parts") { add(buildJsonObject { put("text", prompt) }) }
+                })
+            }
+            putJsonObject("generationConfig") {
+                put("temperature", 0.4)
+                put("responseMimeType", "application/json")
+            }
+        }.toString()
+        val req = Request.Builder()
+            .url("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
+            .addHeader("x-goog-api-key", key)
+            .post(body.toRequestBody(mediaType))
+            .build()
+        client.newCall(req).execute().use { resp ->
+            lastHttpCode = resp.code
+            if (!resp.isSuccessful) return@runCatching emptyMap()
+            val raw = resp.body?.string() ?: return@runCatching emptyMap()
+            val content = json.parseToJsonElement(raw).jsonObject["candidates"]
+                ?.jsonArray?.firstOrNull()?.jsonObject?.get("content")?.jsonObject
+                ?.get("parts")?.jsonArray?.firstOrNull()?.jsonObject?.get("text")
+                ?.jsonPrimitive?.contentOrNull ?: return@runCatching emptyMap()
+            val parsed = json.parseToJsonElement(content.trim()).jsonObject
+            buildMap {
+                for (cue in cues) {
+                    val v = parsed[cue.id.toString()]?.jsonPrimitive?.contentOrNull?.trim()
+                    if (!v.isNullOrBlank() && refusalMarkers.none { v.lowercase().contains(it) }) put(cue.id, v)
+                }
+            }
+        }
+    }.getOrDefault(emptyMap())
+
 
     private fun callWithKeyRotation(
         keys: List<String>,
