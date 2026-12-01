@@ -2,42 +2,53 @@ package dev.anilbeesetti.nextplayer.feature.player.ai
 
 import android.net.Uri
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
-import kotlinx.coroutines.delay
 import kotlin.math.abs
+import kotlinx.coroutines.delay
 
 private const val SEEK_JUMP_THRESHOLD_MS = 1500L
 
+/** Statuses that mean "all good" – the status pill hides itself for these. */
+private val QUIET_STATUS_PREFIXES = listOf("ซับพร้อม", "พร้อมเล่น", "โหลดซับจากแคช", "ปิดอยู่", "พร้อม")
+
 /**
- * Draws AI subtitles (source + Thai) over the video and a small "AI" chip:
- * tap = on/off (first time also downloads the model), long-press = API key settings.
- * Does nothing when no [AiSubtitleProvider] is registered.
+ * The video location, whichever way the (possibly remote) MediaController exposes it:
+ * local configuration first, then request metadata, finally the media id (this app uses the URI
+ * string as media id).
+ */
+internal fun MediaItem.aiSourceUri(): Uri? =
+    localConfiguration?.uri
+        ?: requestMetadata.mediaUri
+        ?: mediaId.takeIf { it.isNotBlank() && it.contains(":") }?.toUri()
+
+/**
+ * Feeds the AI engine with playback position / video changes and draws the AI subtitle
+ * (source + Thai) over the video. Switching on/off and all settings live in the player's top bar
+ * button ("AI subtitles" panel), not here. Does nothing when no [AiSubtitleProvider] is registered.
  */
 @Composable
 fun AiSubtitleOverlay(player: Player?, modifier: Modifier = Modifier) {
@@ -45,8 +56,8 @@ fun AiSubtitleOverlay(player: Player?, modifier: Modifier = Modifier) {
     val enabled by provider.enabled.collectAsState()
     val cues by provider.cues.collectAsState()
     val status by provider.status.collectAsState()
+    val display by provider.display.collectAsState()
     var positionMs by remember { mutableLongStateOf(0L) }
-    var showSettings by remember { mutableStateOf(false) }
 
     // Runs on the main thread (Compose), so reading Player here is safe. The provider receives
     // plain numbers and hands them to background coroutines through its own thread-safe mirror.
@@ -55,7 +66,7 @@ fun AiSubtitleOverlay(player: Player?, modifier: Modifier = Modifier) {
         var lastPos = 0L
         while (true) {
             val p = player?.currentPosition ?: 0L
-            val uri = player?.currentMediaItem?.localConfiguration?.uri
+            val uri = player?.currentMediaItem?.aiSourceUri()
             if (uri != lastUri) {
                 lastUri = uri
                 provider.onPosition(p) // so a resumed video starts AI subtitles at the right place
@@ -70,116 +81,64 @@ fun AiSubtitleOverlay(player: Player?, modifier: Modifier = Modifier) {
         }
     }
 
-    val cue = remember(cues, positionMs) {
-        cues.firstOrNull { positionMs in it.startMs..it.endMs }
+    // Leaving the player: stop work for this video so enabling AI from Settings never processes a stale one.
+    DisposableEffect(Unit) {
+        onDispose { provider.onMediaChanged(null) }
     }
 
-    Box(modifier.fillMaxSize()) {
-        Text(
-            text = if (enabled) "AI • $status" else "AI",
-            color = Color.White,
-            fontSize = 12.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(top = 56.dp, start = 12.dp)
-                .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
-                .pointerInput(enabled) {
-                    detectTapGestures(
-                        onTap = { provider.setEnabled(!enabled) },
-                        onLongPress = { showSettings = true },
-                    )
-                }
-                .padding(horizontal = 10.dp, vertical = 4.dp),
-        )
+    val shownAt = positionMs - display.delayMs
+    val cue = remember(cues, shownAt) {
+        cues.firstOrNull { shownAt in it.startMs..it.endMs }
+    }
+    val weight = if (display.bold) FontWeight.Bold else FontWeight.Normal
+    val background = Color.Black.copy(alpha = display.backgroundAlpha)
 
-        if (enabled && cue != null) {
+    Box(modifier.fillMaxSize()) {
+        if (enabled && status.isNotBlank() && QUIET_STATUS_PREFIXES.none { status.startsWith(it) }) {
+            Text(
+                text = "AI • $status",
+                color = Color.White,
+                fontSize = 12.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 72.dp, start = 96.dp, end = 96.dp)
+                    .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+        }
+
+        val source = cue?.sourceText?.takeIf { display.showSource && it.isNotBlank() }
+        val translated = cue?.translatedText?.takeIf { display.showTranslated && it.isNotBlank() }
+        if (enabled && (source != null || translated != null)) {
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(horizontal = 24.dp, vertical = 48.dp)
-                    .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 24.dp, vertical = display.bottomPaddingDp.dp)
+                    .background(background, RoundedCornerShape(8.dp))
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(
-                    text = cue.sourceText,
-                    color = Color(0xFFE0E0E0),
-                    fontSize = 14.sp,
-                    textAlign = TextAlign.Center,
-                )
-                if (!cue.translatedText.isNullOrBlank()) {
+                if (source != null) {
                     Text(
-                        text = cue.translatedText,
+                        text = source,
+                        color = Color(0xFFE0E0E0),
+                        fontSize = display.sourceSizeSp.sp,
+                        fontWeight = weight,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                if (translated != null) {
+                    Text(
+                        text = translated,
                         color = Color(0xFFFFEB3B),
-                        fontSize = 18.sp,
+                        fontSize = display.translatedSizeSp.sp,
+                        fontWeight = weight,
                         textAlign = TextAlign.Center,
                     )
                 }
             }
         }
     }
-
-    if (showSettings) {
-        AiSettingsDialog(
-            initial = provider.loadSettings(),
-            onDismiss = { showSettings = false },
-            onSave = {
-                provider.saveSettings(it)
-                showSettings = false
-            },
-        )
-    }
-}
-
-@Composable
-private fun AiSettingsDialog(
-    initial: AiKeySettings,
-    onDismiss: () -> Unit,
-    onSave: (AiKeySettings) -> Unit,
-) {
-    var groq by remember { mutableStateOf(initial.groqKeys) }
-    var fbKeys by remember { mutableStateOf(initial.fallbackKeys) }
-    var fbModel by remember { mutableStateOf(initial.fallbackModel) }
-    var fbUrl by remember { mutableStateOf(initial.fallbackUrl) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("ตั้งค่าซับ AI") },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = groq,
-                    onValueChange = { groq = it },
-                    label = { Text("Groq API keys (คั่นด้วย , )") },
-                    singleLine = true,
-                )
-                OutlinedTextField(
-                    value = fbKeys,
-                    onValueChange = { fbKeys = it },
-                    label = { Text("Fallback API keys") },
-                    singleLine = true,
-                )
-                OutlinedTextField(
-                    value = fbModel,
-                    onValueChange = { fbModel = it },
-                    label = { Text("Fallback model") },
-                    singleLine = true,
-                )
-                OutlinedTextField(
-                    value = fbUrl,
-                    onValueChange = { fbUrl = it },
-                    label = { Text("Fallback URL") },
-                    singleLine = true,
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onSave(AiKeySettings(groq, fbKeys, fbModel, fbUrl)) }) {
-                Text("บันทึก")
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("ยกเลิก") } },
-    )
 }

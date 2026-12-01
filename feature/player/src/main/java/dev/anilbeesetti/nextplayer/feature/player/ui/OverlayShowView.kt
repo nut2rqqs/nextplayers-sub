@@ -75,6 +75,8 @@ fun BoxScope.OverlayShowView(
         onDismiss = onDismiss,
     )
 
+    AiSubtitleSettingsView(show = overlayView == OverlayView.AI_SUBTITLE)
+
     PlaybackSpeedSelectorView(
         show = overlayView == OverlayView.PLAYBACK_SPEED,
         player = player,
@@ -119,6 +121,7 @@ enum class OverlayView {
     DECODER_SELECTOR,
     AUDIO_SELECTOR,
     SUBTITLE_SELECTOR,
+    AI_SUBTITLE,
     PLAYBACK_SPEED,
     VIDEO_CONTENT_SCALE,
     PLAYLIST,

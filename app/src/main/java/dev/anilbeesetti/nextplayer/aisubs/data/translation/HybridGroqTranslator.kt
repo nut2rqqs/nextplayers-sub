@@ -55,8 +55,8 @@ class HybridGroqTranslator(
                 keys = groqKeys,
                 counter = groqRoundRobin,
                 url = "https://api.groq.com/openai/v1/chat/completions",
-                model = "qwen/qwen3.8-27b",
-                disableGroqReasoning = true,
+                model = settingsStore.getGroqModel(),
+                disableGroqReasoning = settingsStore.getGroqModel().contains("qwen", ignoreCase = true),
                 cues = batch,
                 contextLines = previousContextLines
             )
@@ -133,7 +133,10 @@ class HybridGroqTranslator(
     ): Pair<Int, Map<Int, String>> = runCatching {
         val inputObj = buildJsonObject { cues.forEach { put(it.id.toString(), it.sourceText) } }.toString()
         val ctx = if (contextLines.isNotEmpty()) "Context:\n" + contextLines.takeLast(3).joinToString("\n") + "\n\n" else ""
-        val prompt = "Translate each CJK subtitle JSON value into natural spoken Thai accurately without omitting or censoring dialogue. Return valid JSON with identical keys only.\n\n" + ctx + inputObj
+        // The user's custom prompt only sets style/tone; the JSON contract is always appended so parsing keeps working.
+        val prompt = settingsStore.getCustomPrompt() +
+            "\nReturn valid JSON with identical keys only (same keys as the input object, values are the Thai translations).\n\n" +
+            ctx + inputObj
 
         val bodyJson = buildJsonObject {
             put("model", model)

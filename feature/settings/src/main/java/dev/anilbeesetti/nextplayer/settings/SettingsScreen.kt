@@ -111,6 +111,7 @@ enum class Setting {
     GESTURES,
     AUDIO,
     SUBTITLE,
+    AI_SUBTITLE,
     GENERAL,
     ABOUT,
 }
@@ -156,6 +157,12 @@ private enum class SettingRow(
         descriptionResId = R.string.subtitle_desc,
         icon = NextIcons.Subtitle,
         setting = Setting.SUBTITLE,
+    ),
+    AI_SUBTITLE(
+        titleResId = R.string.ai_subtitle,
+        descriptionResId = R.string.ai_subtitle_desc,
+        icon = NextIcons.Language,
+        setting = Setting.AI_SUBTITLE,
     ),
     GENERAL(
         titleResId = R.string.general_name,

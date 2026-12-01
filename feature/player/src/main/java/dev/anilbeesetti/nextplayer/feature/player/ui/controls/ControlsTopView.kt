@@ -59,6 +59,7 @@ fun ControlsTopView(
     onDecoderClick: () -> Unit = {},
     onAudioClick: () -> Unit = {},
     onSubtitleClick: () -> Unit = {},
+    onAiSubtitleClick: () -> Unit = {},
     onPlaylistClick: () -> Unit = {},
     onMoreClick: () -> Unit = {},
 ) {
@@ -123,6 +124,7 @@ fun ControlsTopView(
                         PlayerTopAction.PLAYLIST -> onPlaylistClick
                         PlayerTopAction.AUDIO -> onAudioClick
                         PlayerTopAction.SUBTITLE -> onSubtitleClick
+                        PlayerTopAction.AI_SUBTITLE -> onAiSubtitleClick
                     },
                 ) {
                     Icon(
@@ -160,6 +162,11 @@ internal enum class PlayerTopAction(
         R.string.subtitle_track,
         R.drawable.ic_subtitle_track,
         OverlayView.SUBTITLE_SELECTOR,
+    ),
+    AI_SUBTITLE(
+        R.string.ai_subtitle,
+        R.drawable.ic_ai_subtitle,
+        OverlayView.AI_SUBTITLE,
     ),
 }
 

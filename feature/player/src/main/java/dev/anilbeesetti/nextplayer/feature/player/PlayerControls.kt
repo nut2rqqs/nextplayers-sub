@@ -70,6 +70,7 @@ fun PlayerControls(
                     onDecoderClick = { onShowOverlay(OverlayView.DECODER_SELECTOR) },
                     onAudioClick = { onShowOverlay(OverlayView.AUDIO_SELECTOR) },
                     onSubtitleClick = { onShowOverlay(OverlayView.SUBTITLE_SELECTOR) },
+                    onAiSubtitleClick = { onShowOverlay(OverlayView.AI_SUBTITLE) },
                     onPlaylistClick = { onShowOverlay(OverlayView.PLAYLIST) },
                     onMoreClick = { onShowOverlay(OverlayView.MORE_OPTIONS) },
                     onBackClick = onBackClick,

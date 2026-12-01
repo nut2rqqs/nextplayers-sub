@@ -8,6 +8,7 @@ import dev.anilbeesetti.nextplayer.aisubs.data.settings.ApiKeySettingsStore
 import dev.anilbeesetti.nextplayer.aisubs.data.translation.HybridGroqTranslator
 import dev.anilbeesetti.nextplayer.aisubs.data.translation.MlKitOfflineTranslator
 import dev.anilbeesetti.nextplayer.feature.player.ai.AiCue
+import dev.anilbeesetti.nextplayer.feature.player.ai.AiDisplaySettings
 import dev.anilbeesetti.nextplayer.feature.player.ai.AiKeySettings
 import dev.anilbeesetti.nextplayer.feature.player.ai.AiSubtitleProvider
 import java.io.File
@@ -54,6 +55,9 @@ class AiSubtitleProviderImpl(context: Context) : AiSubtitleProvider {
     override val cues: StateFlow<List<AiCue>> = _cues.asStateFlow()
     override val status: StateFlow<String> = _status.asStateFlow()
 
+    private val _display = MutableStateFlow(loadDisplay())
+    override val display: StateFlow<AiDisplaySettings> = _display.asStateFlow()
+
     private val posMs = AtomicLong(0L)
 
     @Volatile
@@ -75,12 +79,56 @@ class AiSubtitleProviderImpl(context: Context) : AiSubtitleProvider {
         }
     }
 
+    override fun updateDisplay(value: AiDisplaySettings) {
+        _display.value = value
+        prefs.edit()
+            .putBoolean("d_show_source", value.showSource)
+            .putBoolean("d_show_translated", value.showTranslated)
+            .putFloat("d_source_size", value.sourceSizeSp)
+            .putFloat("d_translated_size", value.translatedSizeSp)
+            .putFloat("d_bg_alpha", value.backgroundAlpha)
+            .putFloat("d_bottom_padding", value.bottomPaddingDp)
+            .putLong("d_delay_ms", value.delayMs)
+            .putBoolean("d_bold", value.bold)
+            .apply()
+    }
+
+    private fun loadDisplay(): AiDisplaySettings {
+        val d = AiDisplaySettings()
+        return AiDisplaySettings(
+            showSource = prefs.getBoolean("d_show_source", d.showSource),
+            showTranslated = prefs.getBoolean("d_show_translated", d.showTranslated),
+            sourceSizeSp = prefs.getFloat("d_source_size", d.sourceSizeSp),
+            translatedSizeSp = prefs.getFloat("d_translated_size", d.translatedSizeSp),
+            backgroundAlpha = prefs.getFloat("d_bg_alpha", d.backgroundAlpha),
+            bottomPaddingDp = prefs.getFloat("d_bottom_padding", d.bottomPaddingDp),
+            delayMs = prefs.getLong("d_delay_ms", d.delayMs),
+            bold = prefs.getBoolean("d_bold", d.bold),
+        )
+    }
+
+    override fun retranslate() {
+        val uri = currentUri ?: run {
+            _status.value = "ยังไม่มีวิดีโอที่กำลังเล่น"
+            return
+        }
+        startJob?.cancel()
+        pipeline?.resetForNewVideo()
+        _cues.value = emptyList()
+        runCatching { srtFileFor(uri).delete() }
+        if (_enabled.value) startForCurrent() else _status.value = "ล้างแคชแล้ว (เปิดซับ AI เพื่อแปลใหม่)"
+    }
+
     override fun onMediaChanged(uri: Uri?) {
         currentUri = uri
         startJob?.cancel()
         pipeline?.resetForNewVideo()
         _cues.value = emptyList()
-        if (_enabled.value) startForCurrent()
+        if (uri == null) {
+            if (_enabled.value) _status.value = "เปิดแล้ว จะเริ่มเมื่อเล่นวิดีโอ"
+        } else if (_enabled.value) {
+            startForCurrent()
+        }
     }
 
     override fun onSeek(positionMs: Long) {
@@ -94,22 +142,29 @@ class AiSubtitleProviderImpl(context: Context) : AiSubtitleProvider {
 
     override fun loadSettings() = AiKeySettings(
         groqKeys = settingsStore.getRawGroqKeysText(),
+        groqModel = settingsStore.getGroqModel(),
         fallbackKeys = settingsStore.getRawFallbackKeysText(),
         fallbackModel = settingsStore.getFallbackModel(),
         fallbackUrl = settingsStore.getFallbackEndpoint(),
+        customPrompt = settingsStore.getCustomPrompt(),
     )
 
     override fun saveSettings(settings: AiKeySettings) {
         settingsStore.saveSettings(
             groqKeysRaw = settings.groqKeys,
+            groqModel = settings.groqModel,
             fallbackKeysRaw = settings.fallbackKeys,
             fallbackModel = settings.fallbackModel,
             fallbackUrl = settings.fallbackUrl,
+            customPrompt = settings.customPrompt,
         )
     }
 
     private fun startForCurrent() {
-        val uri = currentUri ?: return
+        val uri = currentUri ?: run {
+            _status.value = "เปิดแล้ว จะเริ่มเมื่อเล่นวิดีโอ"
+            return
+        }
         if (uri.scheme != "content" && uri.scheme != "file") {
             _status.value = "รองรับเฉพาะไฟล์ในเครื่อง"
             return

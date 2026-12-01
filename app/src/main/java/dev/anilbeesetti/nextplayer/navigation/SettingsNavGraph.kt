@@ -3,6 +3,8 @@ package dev.anilbeesetti.nextplayer.navigation
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
+import dev.anilbeesetti.nextplayer.aisubs.ui.AiSubtitleSettingsRoute
+import dev.anilbeesetti.nextplayer.aisubs.ui.AiSubtitleSettingsScreen
 import dev.anilbeesetti.nextplayer.settings.Setting
 import dev.anilbeesetti.nextplayer.settings.navigation.aboutPreferencesEntry
 import dev.anilbeesetti.nextplayer.settings.navigation.appearancePreferencesEntry
@@ -39,6 +41,7 @@ fun EntryProviderScope<NavKey>.settingsNavGraph(backStack: NavBackStack<NavKey>)
                 Setting.GESTURES -> backStack.navigateToGesturePreferences()
                 Setting.AUDIO -> backStack.navigateToAudioPreferences()
                 Setting.SUBTITLE -> backStack.navigateToSubtitlePreferences()
+                Setting.AI_SUBTITLE -> backStack.add(AiSubtitleSettingsRoute)
                 Setting.GENERAL -> backStack.navigateToGeneralPreferences()
                 Setting.ABOUT -> backStack.navigateToAboutPreferences()
             }
@@ -70,6 +73,9 @@ fun EntryProviderScope<NavKey>.settingsNavGraph(backStack: NavBackStack<NavKey>)
     subtitlePreferencesEntry(
         onNavigateUp = { backStack.removeLastIfNotRoot() },
     )
+    entry<AiSubtitleSettingsRoute> {
+        AiSubtitleSettingsScreen(onNavigateUp = { backStack.removeLastIfNotRoot() })
+    }
     generalPreferencesEntry(
         onNavigateUp = { backStack.removeLastIfNotRoot() },
     )
