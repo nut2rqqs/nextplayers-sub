@@ -97,6 +97,17 @@ fun AiSubtitleControls(
             provider.updateDisplay(display.copy(showTranslated = it))
         }
         SwitchRow("ตัวหนา", display.bold) { provider.updateDisplay(display.copy(bold = it)) }
+        SwitchRow("ต้นฉบับอยู่บน (ปิด = คำแปลไทยอยู่บน)", display.sourceOnTop) {
+            provider.updateDisplay(display.copy(sourceOnTop = it))
+        }
+        SwitchRow("ตัวอักษรขอบ+เงา (ปิด = กล่องพื้นหลัง)", display.outlineMode) {
+            provider.updateDisplay(display.copy(outlineMode = it))
+        }
+        Text(
+            "ลากซับบนจอขึ้น-ลงเพื่อเลี่ยงซับฝังในภาพ • หยุดวิดีโอแล้วแตะซับเพื่อคัดลอก",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         SliderRow("ขนาดต้นฉบับ", display.sourceSizeSp, 10f..32f, "${display.sourceSizeSp.toInt()} sp") {
             provider.updateDisplay(display.copy(sourceSizeSp = it))
         }
@@ -119,6 +130,10 @@ fun AiSubtitleControls(
             onClick = { provider.retranslate() },
             modifier = Modifier.fillMaxWidth(),
         ) { Text("แปลคลิปนี้ใหม่ (ล้างแคช)") }
+        OutlinedButton(
+            onClick = { provider.enqueueCurrentInBackground() },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("แปลทั้งไฟล์เบื้องหลัง (ทำต่อแม้ออกจากตัวเล่น)") }
         if (showApiButton) {
             OutlinedButton(
                 onClick = { showSettingsDialog = true },

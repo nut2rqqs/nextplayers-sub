@@ -3,6 +3,7 @@ package dev.anilbeesetti.nextplayer.aisubs
 import android.content.Context
 import android.net.Uri
 import dev.anilbeesetti.nextplayer.aisubs.asr.SenseVoicePipeline
+import dev.anilbeesetti.nextplayer.aisubs.batch.AiBatchManager
 import dev.anilbeesetti.nextplayer.aisubs.data.model.ModelDownloadManager
 import dev.anilbeesetti.nextplayer.aisubs.data.settings.ApiKeySettingsStore
 import dev.anilbeesetti.nextplayer.aisubs.data.translation.HybridGroqTranslator
@@ -90,6 +91,8 @@ class AiSubtitleProviderImpl(context: Context) : AiSubtitleProvider {
             .putFloat("d_bottom_padding", value.bottomPaddingDp)
             .putLong("d_delay_ms", value.delayMs)
             .putBoolean("d_bold", value.bold)
+            .putBoolean("d_source_top", value.sourceOnTop)
+            .putBoolean("d_outline", value.outlineMode)
             .apply()
     }
 
@@ -104,6 +107,8 @@ class AiSubtitleProviderImpl(context: Context) : AiSubtitleProvider {
             bottomPaddingDp = prefs.getFloat("d_bottom_padding", d.bottomPaddingDp),
             delayMs = prefs.getLong("d_delay_ms", d.delayMs),
             bold = prefs.getBoolean("d_bold", d.bold),
+            sourceOnTop = prefs.getBoolean("d_source_top", d.sourceOnTop),
+            outlineMode = prefs.getBoolean("d_outline", d.outlineMode),
         )
     }
 
@@ -117,6 +122,19 @@ class AiSubtitleProviderImpl(context: Context) : AiSubtitleProvider {
         _cues.value = emptyList()
         runCatching { srtFileFor(uri).delete() }
         if (_enabled.value) startForCurrent() else _status.value = "ล้างแคชแล้ว (เปิดซับ AI เพื่อแปลใหม่)"
+    }
+
+    override fun enqueueCurrentInBackground() {
+        val uri = currentUri ?: run {
+            _status.value = "ยังไม่มีวิดีโอที่กำลังเล่น"
+            return
+        }
+        if (uri.scheme != "content" && uri.scheme != "file") {
+            _status.value = "รองรับเฉพาะไฟล์ในเครื่อง"
+            return
+        }
+        AiBatchManager.get(appContext).enqueue(uri)
+        _status.value = "เพิ่มเข้าคิวแปลเบื้องหลังแล้ว (ดูที่ Settings → AI subtitles → คิวแปล)"
     }
 
     override fun onMediaChanged(uri: Uri?) {
@@ -146,7 +164,9 @@ class AiSubtitleProviderImpl(context: Context) : AiSubtitleProvider {
         fallbackKeys = settingsStore.getRawFallbackKeysText(),
         fallbackModel = settingsStore.getFallbackModel(),
         fallbackUrl = settingsStore.getFallbackEndpoint(),
-        customPrompt = settingsStore.getCustomPrompt(),
+        customPrompt = settingsStore.getRawCustomPrompt(),
+        contextPreset = settingsStore.getContextPreset(),
+        glossary = settingsStore.getGlossaryText(),
     )
 
     override fun saveSettings(settings: AiKeySettings) {
@@ -157,6 +177,8 @@ class AiSubtitleProviderImpl(context: Context) : AiSubtitleProvider {
             fallbackModel = settings.fallbackModel,
             fallbackUrl = settings.fallbackUrl,
             customPrompt = settings.customPrompt,
+            contextPreset = settings.contextPreset,
+            glossary = settings.glossary,
         )
     }
 

@@ -22,6 +22,7 @@ import dev.anilbeesetti.nextplayer.core.domain.GetSortedVideosUseCase
 import dev.anilbeesetti.nextplayer.core.domain.MediaHolder
 import dev.anilbeesetti.nextplayer.core.media.services.MediaOperationsService
 import dev.anilbeesetti.nextplayer.core.media.services.TransferEvent
+import dev.anilbeesetti.nextplayer.core.common.AiBatchBridge
 import dev.anilbeesetti.nextplayer.core.media.services.TransferMode
 import dev.anilbeesetti.nextplayer.core.media.services.TransferProgress
 import dev.anilbeesetti.nextplayer.core.media.services.TransferResult
@@ -141,6 +142,8 @@ class MediaPickerViewModel(
             )
 
             is MediaPickerAction.ShareSelectedItems -> shareSelectedItems(action.selectionItems)
+
+            is MediaPickerAction.EnqueueAiSubtitles -> enqueueAiSubtitles(action.selectionItems)
 
             is MediaPickerAction.ShowMediaInfo -> showMediaInfo(action.video)
 
@@ -352,6 +355,22 @@ class MediaPickerViewModel(
             text = message,
             Toast.LENGTH_SHORT,
         )
+    }
+
+    private fun enqueueAiSubtitles(selectedItems: Set<SelectionItem>) {
+        viewModelScope.launch {
+            val videos = selectedItems.toVideos()
+            val bridge = AiBatchBridge.enqueue
+            val message = when {
+                bridge == null -> "ไม่พบระบบซับ AI ในแอปนี้"
+                videos.isEmpty() -> "ไม่พบวิดีโอในรายการที่เลือก"
+                else -> {
+                    bridge(videos.map { it.uriString.toUri() to it.displayName })
+                    "เพิ่ม ${videos.size} ไฟล์เข้าคิวแปลซับ AI เบื้องหลังแล้ว"
+                }
+            }
+            systemService.showToast(text = message, Toast.LENGTH_SHORT)
+        }
     }
 
     private fun playSelectedItems(selectedItems: Set<SelectionItem>) {
@@ -649,6 +668,7 @@ sealed interface MediaPickerAction {
         val permanently: Boolean = false,
     ) : MediaPickerAction
     data class ShareSelectedItems(val selectionItems: Set<SelectionItem>) : MediaPickerAction
+    data class EnqueueAiSubtitles(val selectionItems: Set<SelectionItem>) : MediaPickerAction
     data class CopySelectedItems(val selectionItems: Set<SelectionItem>) : MediaPickerAction
     data class MoveSelectedItems(val selectionItems: Set<SelectionItem>) : MediaPickerAction
     data object CancelTransfer : MediaPickerAction

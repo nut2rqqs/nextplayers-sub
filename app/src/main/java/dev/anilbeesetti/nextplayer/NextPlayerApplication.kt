@@ -5,6 +5,8 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import dev.anilbeesetti.nextplayer.aisubs.AiSubtitleProviderImpl
+import dev.anilbeesetti.nextplayer.aisubs.batch.AiBatchManager
+import dev.anilbeesetti.nextplayer.core.common.AiBatchBridge
 import dev.anilbeesetti.nextplayer.core.common.Logger
 import dev.anilbeesetti.nextplayer.feature.player.ai.AiSubtitleHook
 import dev.anilbeesetti.nextplayer.core.common.di.DiQualifiers
@@ -41,6 +43,11 @@ class NextPlayerApplication :
         }
         // AI subtitles: engine lives in :app, the player UI only sees the AiSubtitleProvider interface.
         AiSubtitleHook.provider = AiSubtitleProviderImpl(this)
+        // Library multi-select -> background AI queue (feature:videopicker only knows the bridge).
+        AiBatchBridge.enqueue = { items ->
+            val manager = AiBatchManager.get(this)
+            items.forEach { (uri, name) -> manager.enqueue(uri, name) }
+        }
         applicationScope.launch {
             runCatching {
                 initializeSshKeyStore(

@@ -149,6 +149,11 @@ class SenseVoicePipeline(
         }
     }
 
+    /** Suspends until the current transcription + translation run has completely finished. */
+    suspend fun awaitFinish() {
+        activeJob?.join()
+    }
+
     fun resetForNewVideo() {
         activeJob?.cancel()
         _cues.value = emptyList()

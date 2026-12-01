@@ -1,6 +1,7 @@
 package dev.anilbeesetti.nextplayer.aisubs.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -8,6 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -34,7 +36,7 @@ object AiSubtitleSettingsRoute : NavKey
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AiSubtitleSettingsScreen(onNavigateUp: () -> Unit) {
+fun AiSubtitleSettingsScreen(onNavigateUp: () -> Unit, onOpenBatch: () -> Unit) {
     val provider = AiSubtitleHook.provider
     Scaffold(
         topBar = {
@@ -70,6 +72,10 @@ fun AiSubtitleSettingsScreen(onNavigateUp: () -> Unit) {
                     scrollable = false,
                     showApiButton = false,
                 )
+                Button(
+                    onClick = onOpenBatch,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                ) { Text("คิวแปลซับเบื้องหลัง / รูปแบบและที่บันทึก SRT") }
                 HorizontalDivider(Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
                 AiSettingsForm(
                     provider = provider,

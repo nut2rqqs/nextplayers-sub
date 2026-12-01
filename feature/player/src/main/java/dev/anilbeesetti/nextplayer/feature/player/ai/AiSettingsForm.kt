@@ -1,6 +1,9 @@
 package dev.anilbeesetti.nextplayer.feature.player.ai
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,6 +40,8 @@ fun AiSettingsForm(
     var fbModel by remember { mutableStateOf(initial.fallbackModel) }
     var fbUrl by remember { mutableStateOf(initial.fallbackUrl) }
     var prompt by remember { mutableStateOf(initial.customPrompt) }
+    var preset by remember { mutableStateOf(initial.contextPreset) }
+    var glossary by remember { mutableStateOf(initial.glossary) }
     var showKeys by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf(false) }
 
@@ -47,28 +52,53 @@ fun AiSettingsForm(
         fallbackModel = fbModel,
         fallbackUrl = fbUrl,
         customPrompt = prompt,
+        contextPreset = preset,
+        glossary = glossary,
     )
 
     val keyTransformation = if (showKeys) VisualTransformation.None else PasswordVisualTransformation()
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Prompt แปลซับ (custom prompt)", style = MaterialTheme.typography.titleSmall)
-        Text(
+        Text("สไตล์การแปล", style = MaterialTheme.typography.titleSmall)
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            AI_CONTEXT_PRESETS.forEach { (key, value) ->
+                FilterChip(
+                    selected = preset == key,
+                    onClick = { preset = key; saved = false },
+                    label = { Text(value.first) },
+                )
+            }
+        }
+        if (preset == "CUSTOM") Text(
             "บอกสไตล์การแปลได้เลย เช่น \"แปลเป็นภาษาไทยพูดแบบสบาย ๆ คงชื่อเฉพาะตามต้นฉบับ\" " +
                 "ระบบจะต่อกฎรูปแบบ JSON ให้เองอัตโนมัติ",
             style = MaterialTheme.typography.bodySmall,
         )
+        if (preset == "CUSTOM") {
+            OutlinedTextField(
+                value = prompt,
+                onValueChange = { prompt = it; saved = false },
+                label = { Text("Custom prompt") },
+                minLines = 3,
+                maxLines = 8,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            TextButton(onClick = { prompt = DEFAULT_AI_PROMPT; saved = false }) {
+                Text("ใส่ prompt เริ่มต้นเป็นตัวอย่าง")
+            }
+        }
+        Text("คลังคำศัพท์ (บังคับคำแปล)", style = MaterialTheme.typography.titleSmall)
         OutlinedTextField(
-            value = prompt,
-            onValueChange = { prompt = it; saved = false },
-            label = { Text("Prompt") },
-            minLines = 3,
+            value = glossary,
+            onValueChange = { glossary = it; saved = false },
+            label = { Text("บรรทัดละคู่: คำต้นฉบับ=คำแปล (เช่น 先輩=รุ่นพี่)") },
+            minLines = 2,
             maxLines = 8,
             modifier = Modifier.fillMaxWidth(),
         )
-        TextButton(onClick = { prompt = DEFAULT_AI_PROMPT; saved = false }) {
-            Text("คืนค่า prompt เริ่มต้น")
-        }
 
         Text("Groq", style = MaterialTheme.typography.titleSmall)
         OutlinedTextField(

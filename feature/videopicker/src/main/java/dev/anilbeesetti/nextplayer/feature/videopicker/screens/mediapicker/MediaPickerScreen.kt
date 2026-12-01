@@ -377,6 +377,10 @@ internal fun MediaPickerScreenContent(
                 onShareAction = {
                     onAction(MediaPickerAction.ShareSelectedItems(selectionManager.selectionItems))
                 },
+                onAiSubtitleAction = {
+                    onAction(MediaPickerAction.EnqueueAiSubtitles(selectionManager.selectionItems))
+                    selectionManager.exitSelectionMode()
+                },
                 onCopyAction = {
                     onAction(MediaPickerAction.CopySelectedItems(selectionManager.selectionItems))
                     selectionManager.exitSelectionMode()
@@ -1155,6 +1159,7 @@ private fun SelectionActionsSheet(
     onAddToPlaylistAction: () -> Unit,
     onRenameAction: () -> Unit,
     onShareAction: () -> Unit,
+    onAiSubtitleAction: () -> Unit,
     onCopyAction: () -> Unit,
     onMoveAction: () -> Unit,
     onInfoAction: () -> Unit,
@@ -1227,6 +1232,12 @@ private fun SelectionActionsSheet(
                     imageVector = NextIcons.Share,
                     title = stringResource(R.string.share),
                     onClick = onShareAction,
+                )
+                SelectionAction(
+                    isTv = isTv,
+                    imageVector = NextIcons.Subtitle,
+                    title = stringResource(R.string.ai_translate_ahead),
+                    onClick = onAiSubtitleAction,
                 )
                 SelectionAction(
                     isTv = isTv,
