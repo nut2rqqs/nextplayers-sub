@@ -180,7 +180,7 @@ class AiSubtitleProviderImpl(context: Context) : AiSubtitleProvider {
 
     override suspend fun testConnection(): String =
         runCatching { translator.testConnection() }.getOrElse { "ผิดพลาด: ${it.message}" }
-            .also { AiLog.i("test connection: ${it.replace('\n', " | ")}") }
+            .also { AiLog.i("test connection: ${it.replace("\n", " | ")}") }
 
     override fun saveSettings(settings: AiKeySettings) {
         settingsStore.saveSettings(
