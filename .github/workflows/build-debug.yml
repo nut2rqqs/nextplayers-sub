@@ -2,7 +2,7 @@ name: Build Debug APK (personal)
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, Chatgpt_dev ]
   workflow_dispatch:
 
 concurrency:
