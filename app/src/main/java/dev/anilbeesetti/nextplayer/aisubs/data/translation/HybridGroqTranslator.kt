@@ -13,13 +13,8 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
-fun interface LocalOfflineTranslator {
-    suspend fun translateLine(sourceText: String): String?
-}
-
 class HybridGroqTranslator(
-    private val settingsStore: ApiKeySettingsStore,
-    private val offlineTranslator: LocalOfflineTranslator? = null
+    private val settingsStore: ApiKeySettingsStore
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val mediaType = "application/json; charset=utf-8".toMediaType()
@@ -81,15 +76,6 @@ class HybridGroqTranslator(
             result.putAll(fbOut)
         }
 
-        // ชั้นที่ 3: Google ML Kit บนเครื่อง (ไม่มีการปฏิเสธคำแปล 100%)
-        val stillMissing = batch.filter { !result.containsKey(it.id) }
-        if (stillMissing.isNotEmpty() && offlineTranslator != null) {
-            for (cue in stillMissing) {
-                offlineTranslator.translateLine(cue.sourceText)?.takeIf { it.isNotBlank() }?.let {
-                    result[cue.id] = it
-                }
-            }
-        }
         result
     }
 
