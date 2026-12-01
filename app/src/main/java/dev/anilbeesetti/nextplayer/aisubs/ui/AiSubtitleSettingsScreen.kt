@@ -36,7 +36,7 @@ object AiSubtitleSettingsRoute : NavKey
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AiSubtitleSettingsScreen(onNavigateUp: () -> Unit, onOpenBatch: () -> Unit) {
+fun AiSubtitleSettingsScreen(onNavigateUp: () -> Unit, onOpenBatch: () -> Unit, onOpenLog: () -> Unit) {
     val provider = AiSubtitleHook.provider
     Scaffold(
         topBar = {
@@ -76,6 +76,10 @@ fun AiSubtitleSettingsScreen(onNavigateUp: () -> Unit, onOpenBatch: () -> Unit) 
                     onClick = onOpenBatch,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
                 ) { Text("คิวแปลซับเบื้องหลัง / รูปแบบและที่บันทึก SRT") }
+                androidx.compose.material3.OutlinedButton(
+                    onClick = onOpenLog,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                ) { Text("ดูบันทึกการทำงาน (log)") }
                 HorizontalDivider(Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
                 AiSettingsForm(
                     provider = provider,

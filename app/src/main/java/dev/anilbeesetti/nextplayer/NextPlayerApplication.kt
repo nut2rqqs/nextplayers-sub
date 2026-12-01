@@ -42,6 +42,8 @@ class NextPlayerApplication :
             androidContext(androidContext = this@NextPlayerApplication)
         }
         // AI subtitles: engine lives in :app, the player UI only sees the AiSubtitleProvider interface.
+        dev.anilbeesetti.nextplayer.aisubs.AiLog.init(this)
+        dev.anilbeesetti.nextplayer.aisubs.AiLog.i("app start")
         AiSubtitleHook.provider = AiSubtitleProviderImpl(this)
         // Library multi-select -> background AI queue (feature:videopicker only knows the bridge).
         AiBatchBridge.enqueue = { items ->

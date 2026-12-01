@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.OpenableColumns
+import dev.anilbeesetti.nextplayer.aisubs.AiLog
 import dev.anilbeesetti.nextplayer.aisubs.asr.SenseVoicePipeline
 import dev.anilbeesetti.nextplayer.aisubs.data.model.ModelDownloadManager
 import dev.anilbeesetti.nextplayer.aisubs.data.settings.ApiKeySettingsStore
@@ -234,7 +235,13 @@ class AiBatchManager private constructor(private val context: Context) {
         pipeline ?: SenseVoicePipeline(context, modelDir, translator, scope).also { pipeline = it }
 
     private fun patch(id: Long, change: BatchJob.() -> BatchJob) {
+        val before = _jobs.value.firstOrNull { it.id == id }
         _jobs.update { list -> list.map { if (it.id == id) it.change() else it } }
+        val after = _jobs.value.firstOrNull { it.id == id }
+        if (after != null && (before?.status != after.status)) {
+            val msg = "${after.name}: ${after.status} ${after.detail}"
+            if (after.status == BatchStatus.FAILED) AiLog.e(msg) else AiLog.i(msg)
+        }
     }
 
     private fun durationOf(uri: Uri): Long = runCatching {

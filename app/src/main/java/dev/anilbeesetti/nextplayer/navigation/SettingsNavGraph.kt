@@ -4,6 +4,8 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import dev.anilbeesetti.nextplayer.aisubs.ui.AiBatchRoute
+import dev.anilbeesetti.nextplayer.aisubs.ui.AiLogRoute
+import dev.anilbeesetti.nextplayer.aisubs.ui.AiLogScreen
 import dev.anilbeesetti.nextplayer.aisubs.ui.AiBatchScreen
 import dev.anilbeesetti.nextplayer.aisubs.ui.AiSubtitleSettingsRoute
 import dev.anilbeesetti.nextplayer.aisubs.ui.AiSubtitleSettingsScreen
@@ -79,7 +81,11 @@ fun EntryProviderScope<NavKey>.settingsNavGraph(backStack: NavBackStack<NavKey>)
         AiSubtitleSettingsScreen(
             onNavigateUp = { backStack.removeLastIfNotRoot() },
             onOpenBatch = { backStack.add(AiBatchRoute) },
+            onOpenLog = { backStack.add(AiLogRoute) },
         )
+    }
+    entry<AiLogRoute> {
+        AiLogScreen(onNavigateUp = { backStack.removeLastIfNotRoot() })
     }
     entry<AiBatchRoute> {
         AiBatchScreen(onNavigateUp = { backStack.removeLastIfNotRoot() })
