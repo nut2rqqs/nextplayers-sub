@@ -121,11 +121,11 @@ fun AiSettingsForm(
             modifier = Modifier.fillMaxWidth(),
         )
 
-        Text("Fallback (เช่น OpenRouter)", style = MaterialTheme.typography.titleSmall)
+        Text("Gemini (สำรองจาก Groq)", style = MaterialTheme.typography.titleSmall)
         OutlinedTextField(
             value = fbKeys,
             onValueChange = { fbKeys = it; saved = false },
-            label = { Text("Fallback API keys") },
+            label = { Text("Gemini API keys") },
             visualTransformation = keyTransformation,
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
@@ -133,14 +133,7 @@ fun AiSettingsForm(
         OutlinedTextField(
             value = fbModel,
             onValueChange = { fbModel = it; saved = false },
-            label = { Text("Fallback model") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            value = fbUrl,
-            onValueChange = { fbUrl = it; saved = false },
-            label = { Text("Fallback URL") },
+            label = { Text("Gemini model (เช่น gemini-2.5-flash)") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
