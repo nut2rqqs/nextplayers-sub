@@ -64,12 +64,12 @@ class HybridGroqTranslator(
         // Layer 2: native Gemini fallback (no OpenRouter-compatible endpoint).
         val fb = settingsStore.getFallbackConfig()
         if (fb.apiKeys.isNotEmpty() && fb.modelId.isNotBlank()) {
+            var remaining = missingAfterGroq
             for (key in fb.apiKeys) {
-                val fbOut = callGemini(key, fb.modelId, missingAfterGroq, previousContextLines)
-                if (fbOut.isNotEmpty()) {
-                    result.putAll(fbOut)
-                    break
-                }
+                if (remaining.isEmpty()) break
+                val fbOut = callGemini(key, fb.modelId, remaining, previousContextLines)
+                result.putAll(fbOut)
+                remaining = remaining.filterNot { result.containsKey(it.id) }
             }
         }
 
@@ -136,7 +136,8 @@ class HybridGroqTranslator(
                 ?.jsonArray?.firstOrNull()?.jsonObject?.get("content")?.jsonObject
                 ?.get("parts")?.jsonArray?.firstOrNull()?.jsonObject?.get("text")
                 ?.jsonPrimitive?.contentOrNull ?: return@runCatching emptyMap()
-            val parsed = json.parseToJsonElement(content.trim()).jsonObject
+            val cleaned = content.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+            val parsed = json.parseToJsonElement(cleaned).jsonObject
             buildMap {
                 for (cue in cues) {
                     val v = parsed[cue.id.toString()]?.jsonPrimitive?.contentOrNull?.trim()
