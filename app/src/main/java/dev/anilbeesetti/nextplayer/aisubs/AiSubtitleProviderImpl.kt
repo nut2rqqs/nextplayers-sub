@@ -44,7 +44,6 @@ class AiSubtitleProviderImpl(context: Context) : AiSubtitleProvider {
     private val downloader = ModelDownloadManager(modelDir)
     private val translator = HybridGroqTranslator(
         settingsStore = settingsStore,
-        
     )
     private val prefs = appContext.getSharedPreferences("ai_subs_ui", Context.MODE_PRIVATE)
 
