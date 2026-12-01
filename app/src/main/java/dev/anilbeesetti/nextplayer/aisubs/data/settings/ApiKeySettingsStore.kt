@@ -53,11 +53,11 @@ class ApiKeySettingsStore(context: Context) {
 
     fun getFallbackModel(): String =
         prefs.getString("fallback_model", null)?.takeIf { it.isNotBlank() }
-            ?: "qwen/qwen-2.5-72b-instruct"
+            ?: "gemini-2.5-flash"
 
     fun getFallbackEndpoint(): String =
         prefs.getString("fallback_url", null)?.takeIf { it.isNotBlank() }
-            ?: "https://openrouter.ai/api/v1/chat/completions"
+            ?: "https://generativelanguage.googleapis.com/v1beta/models"
 
     fun getParsedGroqKeys(): List<String> = parseKeyList(getRawGroqKeysText())
 
