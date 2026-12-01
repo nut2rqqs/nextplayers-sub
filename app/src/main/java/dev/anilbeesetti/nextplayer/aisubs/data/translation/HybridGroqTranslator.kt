@@ -76,7 +76,7 @@ class HybridGroqTranslator(
         result
     }
 
-    /** Sends one tiny request to Groq and (if configured) the fallback; returns a human-readable report. */
+    /** Executes a real sample translation against configured keys; reports the first successful key without exposing secrets. */
     suspend fun testConnection(): String = withContext(Dispatchers.IO) {
         val sample = listOf(SubtitleCue(0, 0L, 1000L, "こんにちは"))
         val lines = mutableListOf<String>()
@@ -85,20 +85,38 @@ class HybridGroqTranslator(
             lines += "Groq: ยังไม่ได้ใส่ key"
         } else {
             val model = settingsStore.getGroqModel()
-            val (code, out) = executeSingleRequest(
-                "https://api.groq.com/openai/v1/chat/completions", groqKeys.first(), model,
-                model.contains("qwen", ignoreCase = true), sample, emptyList(),
-            )
-            lines += "Groq ($model): " + if (out.isNotEmpty()) "OK → ${out.values.first()}" else "ล้มเหลว HTTP $code"
+            var success: String? = null
+            var lastCode = -1
+            for ((index, key) in groqKeys.withIndex()) {
+                val (code, out) = executeSingleRequest(
+                    "https://api.groq.com/openai/v1/chat/completions", key, model,
+                    model.contains("qwen", ignoreCase = true), sample, emptyList(),
+                )
+                lastCode = code
+                if (out.isNotEmpty()) {
+                    success = out.values.first()
+                    lines += "Groq ($model): OK (key ${index + 1}/${groqKeys.size}) → $success"
+                    break
+                }
+            }
+            if (success == null) lines += "Groq ($model): ล้มเหลว HTTP $lastCode (ลอง ${groqKeys.size} key)"
         }
         val fb = settingsStore.getFallbackConfig()
         if (fb.apiKeys.isEmpty() || fb.modelId.isBlank()) {
             lines += "Gemini: ยังไม่ได้ตั้งค่า"
         } else {
-            val out = callGemini(fb.apiKeys.first(), fb.modelId, sample, emptyList())
-            lines += "Gemini (${fb.modelId}): " + if (out.isNotEmpty()) "OK → ${out.values.first()}" else "ล้มเหลว (ตรวจ key/model หรือเครือข่าย)"
+            var success: String? = null
+            for ((index, key) in fb.apiKeys.withIndex()) {
+                val out = callGemini(key, fb.modelId, sample, emptyList())
+                if (out.isNotEmpty()) {
+                    success = out.values.first()
+                    lines += "Gemini (${fb.modelId}): OK (key ${index + 1}/${fb.apiKeys.size}) → $success"
+                    break
+                }
+            }
+            if (success == null) lines += "Gemini (${fb.modelId}): ล้มเหลว (ลอง ${fb.apiKeys.size} key; ตรวจ key/model หรือเครือข่าย)"
         }
-        lines.joinToString("\n")
+        lines.joinToString("\\n")
     }
  
     private fun callGemini(
