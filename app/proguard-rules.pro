@@ -49,3 +49,6 @@
 -dontwarn org.ietf.jgss.**
 -dontwarn org.openjsse.**
 -dontwarn java.rmi.UnmarshalException
+
+# sherpa-onnx (JNI: class/method names must not be renamed or removed)
+-keep class com.k2fsa.sherpa.onnx.** { *; }
