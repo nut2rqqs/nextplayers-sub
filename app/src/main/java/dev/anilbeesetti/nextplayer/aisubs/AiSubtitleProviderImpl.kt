@@ -7,7 +7,6 @@ import dev.anilbeesetti.nextplayer.aisubs.batch.AiBatchManager
 import dev.anilbeesetti.nextplayer.aisubs.data.model.ModelDownloadManager
 import dev.anilbeesetti.nextplayer.aisubs.data.settings.ApiKeySettingsStore
 import dev.anilbeesetti.nextplayer.aisubs.data.translation.HybridGroqTranslator
-import dev.anilbeesetti.nextplayer.aisubs.data.translation.MlKitOfflineTranslator
 import dev.anilbeesetti.nextplayer.feature.player.ai.AiCue
 import dev.anilbeesetti.nextplayer.feature.player.ai.AiDisplaySettings
 import dev.anilbeesetti.nextplayer.feature.player.ai.AiKeySettings
@@ -45,7 +44,7 @@ class AiSubtitleProviderImpl(context: Context) : AiSubtitleProvider {
     private val downloader = ModelDownloadManager(modelDir)
     private val translator = HybridGroqTranslator(
         settingsStore = settingsStore,
-        offlineTranslator = MlKitOfflineTranslator(),
+        
     )
     private val prefs = appContext.getSharedPreferences("ai_subs_ui", Context.MODE_PRIVATE)
 
