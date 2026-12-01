@@ -34,7 +34,7 @@ class SubtitleWordExplainer(private val settingsStore: ApiKeySettingsStore) {
             callExplainApi(
                 url = "https://api.groq.com/openai/v1/chat/completions",
                 key = key,
-                model = "qwen/qwen3.8-27b",
+                model = settingsStore.getGroqModel(),
                 disableReasoning = true,
                 sourceText = cue.sourceText
             )?.let { return@withContext it }
@@ -70,7 +70,8 @@ Return strictly JSON object with keys: reading (romanization), meaning_th (natur
             val content = json.parseToJsonElement(raw).jsonObject["candidates"]?.jsonArray?.firstOrNull()
                 ?.jsonObject?.get("content")?.jsonObject?.get("parts")?.jsonArray?.firstOrNull()
                 ?.jsonObject?.get("text")?.jsonPrimitive?.contentOrNull ?: return@runCatching null
-            val obj = json.parseToJsonElement(content).jsonObject
+            val cleaned = content.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+            val obj = json.parseToJsonElement(cleaned).jsonObject
             val reading = obj["reading"]?.jsonPrimitive?.contentOrNull ?: ""
             val meaning = obj["meaning_th"]?.jsonPrimitive?.contentOrNull ?: ""
             val words = obj["words"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull } ?: emptyList()
