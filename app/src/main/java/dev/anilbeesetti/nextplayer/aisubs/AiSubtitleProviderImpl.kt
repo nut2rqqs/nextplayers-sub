@@ -146,7 +146,12 @@ class AiSubtitleProviderImpl(context: Context) : AiSubtitleProvider {
         _status.value = "เพิ่มเข้าคิวแปลเบื้องหลังแล้ว (ดูที่ Settings → AI subtitles → คิวแปล)"
     }
 
+    override fun onPlayerDetached() {
+        // Detaching the Player UI must not cancel the application-scoped processing job.
+    }
+
     override fun onMediaChanged(uri: Uri?) {
+        if (uri == currentUri) return
         currentUri = uri
         startJob?.cancel()
         pipeline?.resetForNewVideo()
@@ -159,8 +164,9 @@ class AiSubtitleProviderImpl(context: Context) : AiSubtitleProvider {
     }
 
     override fun onSeek(positionMs: Long) {
+        // The extractor follows this live position and enforces its look-ahead window.
+        // Restarting the pipeline here cancels ASR/translation and causes duplicate work.
         posMs.set(positionMs)
-        if (_enabled.value) startForCurrent()
     }
 
     override fun onPosition(positionMs: Long) {
