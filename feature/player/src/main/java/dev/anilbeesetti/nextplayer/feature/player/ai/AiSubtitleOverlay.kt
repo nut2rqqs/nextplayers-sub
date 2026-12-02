@@ -13,6 +13,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -95,6 +96,9 @@ fun AiSubtitleOverlay(player: Player?, modifier: Modifier = Modifier) {
     }
 
     // The player overlay is only an observer. Leaving this screen must not stop the shared job.
+    DisposableEffect(provider) {
+        onDispose { provider.onPlayerDetached() }
+    }
     val shownAt = positionMs - display.delayMs
     val cue = remember(cues, shownAt) {
         cues.firstOrNull { shownAt in it.startMs..it.endMs }
