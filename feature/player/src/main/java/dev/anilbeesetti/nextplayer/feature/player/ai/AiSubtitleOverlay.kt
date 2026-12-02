@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +42,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import kotlin.math.abs
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private const val SEEK_JUMP_THRESHOLD_MS = 1500L
 
@@ -108,6 +110,14 @@ fun AiSubtitleOverlay(player: Player?, modifier: Modifier = Modifier) {
     val density = LocalDensity.current
     val clipboard = LocalClipboardManager.current
     var inspectCue by remember { mutableStateOf<AiCue?>(null) }
+    var explanation by remember { mutableStateOf<AiWordExplanation?>(null) }
+    var explanationLoading by remember { mutableStateOf(false) }
+    val uiScope = rememberCoroutineScope()
+
+    LaunchedEffect(inspectCue) {
+        explanation = null
+        explanationLoading = false
+    }
 
     Box(modifier.fillMaxSize()) {
         if (enabled && status.isNotBlank() && QUIET_STATUS_PREFIXES.none { status.startsWith(it) }) {
@@ -190,6 +200,32 @@ fun AiSubtitleOverlay(player: Player?, modifier: Modifier = Modifier) {
                 Column {
                     Text(c.sourceText)
                     c.translatedText?.let { Text(it, color = Color(0xFFFFB300)) }
+                    TextButton(
+                        enabled = !explanationLoading,
+                        onClick = {
+                            uiScope.launch {
+                                explanationLoading = true
+                                explanation = runCatching { provider.explainCue(c) }.getOrElse {
+                                    AiWordExplanation(
+                                        reading = c.sourceText,
+                                        meaningThai = "อธิบายไม่สำเร็จ: ${it.message ?: "ตรวจสอบ API key และเครือข่าย"}",
+                                        vocabList = emptyList(),
+                                    )
+                                }
+                                explanationLoading = false
+                            }
+                        },
+                    ) { Text(if (explanationLoading) "กำลังวิเคราะห์..." else "อธิบายคำศัพท์รายคำ") }
+                    if (explanationLoading) {
+                        Text("กำลังเรียกโมเดล AI...", style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                    }
+                    explanation?.let { result ->
+                        Text("คำอ่าน: ${result.reading}", style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                        Text(result.meaningThai, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                        result.vocabList.forEach { word ->
+                            Text("• $word", style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                        }
+                    }
                 }
             },
             confirmButton = {

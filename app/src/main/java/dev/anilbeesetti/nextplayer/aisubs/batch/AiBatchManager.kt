@@ -8,7 +8,7 @@ import dev.anilbeesetti.nextplayer.aisubs.AiLog
 import dev.anilbeesetti.nextplayer.aisubs.asr.SenseVoicePipeline
 import dev.anilbeesetti.nextplayer.aisubs.data.model.ModelDownloadManager
 import dev.anilbeesetti.nextplayer.aisubs.data.settings.ApiKeySettingsStore
-import dev.anilbeesetti.nextplayer.aisubs.data.translation.HybridGroqTranslator
+import dev.anilbeesetti.nextplayer.aisubs.data.translation.UnifiedSubtitleTranslator
 import dev.anilbeesetti.nextplayer.aisubs.domain.model.SrtCacheManager
 import java.io.File
 import java.security.MessageDigest
@@ -72,7 +72,7 @@ class AiBatchManager private constructor(private val context: Context) {
             CoroutineExceptionHandler { _, e -> android.util.Log.e("AiBatch", "unhandled", e) },
     )
     private val settingsStore = ApiKeySettingsStore(context)
-    private val translator = HybridGroqTranslator(settingsStore)
+    private val translator = UnifiedSubtitleTranslator(settingsStore)
     private val modelDir = File(context.filesDir, "sensevoice").apply { mkdirs() }
     private val downloader = ModelDownloadManager(modelDir)
     private val ids = AtomicLong(1)

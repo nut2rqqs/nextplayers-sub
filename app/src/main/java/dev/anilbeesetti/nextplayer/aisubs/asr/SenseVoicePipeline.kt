@@ -3,7 +3,7 @@ package dev.anilbeesetti.nextplayer.aisubs.asr
 import android.content.Context
 import android.net.Uri
 import com.k2fsa.sherpa.onnx.*
-import dev.anilbeesetti.nextplayer.aisubs.data.translation.HybridGroqTranslator
+import dev.anilbeesetti.nextplayer.aisubs.data.translation.UnifiedSubtitleTranslator
 import dev.anilbeesetti.nextplayer.aisubs.domain.model.SrtCacheManager
 import dev.anilbeesetti.nextplayer.aisubs.domain.model.SubtitleCue
 import kotlinx.coroutines.*
@@ -15,7 +15,7 @@ private const val MAX_TRANSLATE_BATCH = 4
 class SenseVoicePipeline(
     private val context: Context,
     private val modelDir: File,
-    private val translator: HybridGroqTranslator,
+    private val translator: UnifiedSubtitleTranslator,
     private val scope: CoroutineScope
 ) {
     private val extractor = Mp4PcmLookAheadExtractor(context, maxLookAheadMs = 45_000L)

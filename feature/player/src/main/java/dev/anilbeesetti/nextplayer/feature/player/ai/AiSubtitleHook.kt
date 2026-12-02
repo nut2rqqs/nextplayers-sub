@@ -15,14 +15,20 @@ data class AiCue(
 data class AiKeySettings(
     val groqKeys: String,
     val groqModel: String,
-    val fallbackKeys: String,
-    val fallbackModel: String,
-    val fallbackUrl: String,
+    val geminiKeys: String,
+    val geminiModel: String,
     val customPrompt: String,
     /** One of [AI_CONTEXT_PRESETS] keys; CUSTOM uses [customPrompt]. */
     val contextPreset: String = "GENERAL_MEDIA",
     /** One pair per line: `source=translation`. Forced into the translation prompt. */
     val glossary: String = "",
+)
+
+/** Structured explanation for a subtitle line, returned by the same provider chain. */
+data class AiWordExplanation(
+    val reading: String,
+    val meaningThai: String,
+    val vocabList: List<String>,
 )
 
 /** How the AI subtitle is drawn on screen. Changes apply immediately. */
@@ -99,6 +105,10 @@ interface AiSubtitleProvider {
 
     /** Adds the current video to the background queue (whole file, keeps running after leaving the player). */
     fun enqueueCurrentInBackground()
+
+    /** Explains the current subtitle line with Groq primary and Gemini fallback. */
+    suspend fun explainCue(cue: AiCue): AiWordExplanation =
+        AiWordExplanation(cue.sourceText, cue.translatedText.orEmpty(), emptyList())
 
     /** Tries a one-line translation with the saved keys; returns a multi-line report. */
     suspend fun testConnection(): String

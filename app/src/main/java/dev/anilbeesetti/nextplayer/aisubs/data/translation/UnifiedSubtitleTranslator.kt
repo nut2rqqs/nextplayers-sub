@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
-class HybridGroqTranslator(
+class UnifiedSubtitleTranslator(
     private val settingsStore: ApiKeySettingsStore
 ) {
     private val json = Json { ignoreUnknownKeys = true }
@@ -28,7 +28,6 @@ class HybridGroqTranslator(
         private set
 
     private val groqRoundRobin = AtomicInteger(0)
-    private val fallbackRoundRobin = AtomicInteger(0)
     private val keyCooldownUntilMs = ConcurrentHashMap<String, Long>()
 
     private val refusalMarkers = listOf(
@@ -62,7 +61,7 @@ class HybridGroqTranslator(
         if (missingAfterGroq.isEmpty()) return@withContext result
 
         // Layer 2: native Gemini fallback (no OpenRouter-compatible endpoint).
-        val fb = settingsStore.getFallbackConfig()
+        val fb = settingsStore.getGeminiConfig()
         if (fb.apiKeys.isNotEmpty() && fb.modelId.isNotBlank()) {
             var remaining = missingAfterGroq
             for (key in fb.apiKeys) {
@@ -101,7 +100,7 @@ class HybridGroqTranslator(
             }
             if (success == null) lines += "Groq ($model): ล้มเหลว HTTP $lastCode (ลอง ${groqKeys.size} key)"
         }
-        val fb = settingsStore.getFallbackConfig()
+        val fb = settingsStore.getGeminiConfig()
         if (fb.apiKeys.isEmpty() || fb.modelId.isBlank()) {
             lines += "Gemini: ยังไม่ได้ตั้งค่า"
         } else {
@@ -116,9 +115,107 @@ class HybridGroqTranslator(
             }
             if (success == null) lines += "Gemini (${fb.modelId}): ล้มเหลว (ลอง ${fb.apiKeys.size} key; ตรวจ key/model หรือเครือข่าย)"
         }
-        lines.joinToString("\\n")
+        lines.joinToString("\n")
     }
  
+
+    /** Word explanations use the same Groq-first/Gemini-fallback provider path as subtitles. */
+    suspend fun explainCue(cue: SubtitleCue): WordBreakdownResult = withContext(Dispatchers.IO) {
+        val prompt = """Analyze this CJK dialogue line for a Thai learner without censoring slang:
+"${cue.sourceText}"
+Return strictly one JSON object with keys:
+- "reading": romanization / pronunciation (Pinyin, Romaji, or Revised Romanization)
+- "meaning_th": natural Thai translation
+- "words": array of strings formatted as "คำศัพท์ (คำอ่าน) = ความหมายไทย"
+Do not add markdown fences or text outside JSON.""".trimIndent()
+        val raw = generateStructuredWithFallback(prompt)
+        val obj = raw?.let { runCatching { json.parseToJsonElement(cleanJson(it)).jsonObject }.getOrNull() }
+        val reading = obj?.get("reading")?.jsonPrimitive?.contentOrNull.orEmpty()
+        val meaning = obj?.get("meaning_th")?.jsonPrimitive?.contentOrNull.orEmpty()
+        val words = runCatching {
+            obj?.get("words")?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull } ?: emptyList()
+        }.getOrDefault(emptyList())
+        WordBreakdownResult(
+            reading = reading.ifBlank { cue.sourceText },
+            meaningThai = meaning.ifBlank { cue.translatedText ?: "ไม่พบคำอธิบายจากโมเดล" },
+            vocabList = words,
+        )
+    }
+
+    /** Tries every configured Groq key first, then every Gemini key; returns only valid JSON. */
+    private fun generateStructuredWithFallback(prompt: String): String? {
+        val groqKeys = settingsStore.getParsedGroqKeys()
+        val groqModel = settingsStore.getGroqModel()
+        for (key in groqKeys) {
+            val response = callGroqStructured(key, groqModel, prompt)
+            if (isJsonObject(response)) return response
+        }
+        val gemini = settingsStore.getGeminiConfig()
+        for (key in gemini.apiKeys) {
+            val response = callGeminiStructured(key, gemini.modelId, prompt)
+            if (isJsonObject(response)) return response
+        }
+        return null
+    }
+
+    private fun callGroqStructured(key: String, model: String, prompt: String): String? = runCatching {
+        val body = buildJsonObject {
+            put("model", model)
+            if (model.contains("qwen", ignoreCase = true)) put("reasoning_effort", "none")
+            put("temperature", 0.3)
+            put("max_completion_tokens", 700)
+            putJsonObject("response_format") { put("type", "json_object") }
+            put("messages", buildJsonArray {
+                add(buildJsonObject { put("role", "user"); put("content", prompt) })
+            })
+        }.toString()
+        val request = Request.Builder()
+            .url("https://api.groq.com/openai/v1/chat/completions")
+            .addHeader("Authorization", "Bearer $key")
+            .post(body.toRequestBody(mediaType))
+            .build()
+        client.newCall(request).execute().use { response ->
+            lastHttpCode = response.code
+            if (!response.isSuccessful) return@runCatching null
+            val raw = response.body?.string() ?: return@runCatching null
+            json.parseToJsonElement(raw).jsonObject["choices"]?.jsonArray?.firstOrNull()
+                ?.jsonObject?.get("message")?.jsonObject?.get("content")?.jsonPrimitive?.contentOrNull
+        }
+    }.getOrNull()
+
+    private fun callGeminiStructured(key: String, model: String, prompt: String): String? = runCatching {
+        val body = buildJsonObject {
+            putJsonArray("contents") {
+                add(buildJsonObject {
+                    putJsonArray("parts") { add(buildJsonObject { put("text", prompt) }) }
+                })
+            }
+            putJsonObject("generationConfig") {
+                put("temperature", 0.3)
+                put("responseMimeType", "application/json")
+            }
+        }.toString()
+        val request = Request.Builder()
+            .url("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
+            .addHeader("x-goog-api-key", key)
+            .post(body.toRequestBody(mediaType))
+            .build()
+        client.newCall(request).execute().use { response ->
+            lastHttpCode = response.code
+            if (!response.isSuccessful) return@runCatching null
+            val raw = response.body?.string() ?: return@runCatching null
+            json.parseToJsonElement(raw).jsonObject["candidates"]?.jsonArray?.firstOrNull()
+                ?.jsonObject?.get("content")?.jsonObject?.get("parts")?.jsonArray?.firstOrNull()
+                ?.jsonObject?.get("text")?.jsonPrimitive?.contentOrNull
+        }
+    }.getOrNull()
+
+    private fun isJsonObject(content: String?): Boolean = !content.isNullOrBlank() &&
+        runCatching { json.parseToJsonElement(cleanJson(content)).jsonObject }.isSuccess
+
+    private fun cleanJson(content: String): String =
+        cleanJson(content)
+
     private fun callGemini(
         key: String,
         model: String,
@@ -154,7 +251,7 @@ class HybridGroqTranslator(
                 ?.jsonArray?.firstOrNull()?.jsonObject?.get("content")?.jsonObject
                 ?.get("parts")?.jsonArray?.firstOrNull()?.jsonObject?.get("text")
                 ?.jsonPrimitive?.contentOrNull ?: return@runCatching emptyMap()
-            val cleaned = content.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+            val cleaned = cleanJson(content)
             val parsed = json.parseToJsonElement(cleaned).jsonObject
             buildMap {
                 for (cue in cues) {
@@ -237,7 +334,7 @@ class HybridGroqTranslator(
                 ?.jsonArray?.firstOrNull()?.jsonObject?.get("message")
                 ?.jsonObject?.get("content")?.jsonPrimitive?.contentOrNull ?: return Pair(code, emptyMap())
 
-            val cleaned = content.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+            val cleaned = cleanJson(content)
             val parsed = json.parseToJsonElement(cleaned).jsonObject
             val valid = buildMap {
                 for (c in cues) {

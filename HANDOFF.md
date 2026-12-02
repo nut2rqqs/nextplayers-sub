@@ -1,44 +1,41 @@
 # Handoff — NextPlayer Sub AI Refactor
 
 Updated: 2026-12-02
-Branch: `Chatgpt_dev` (never work on `main`)
+Active branch: `Chatgpt_dev` only. Never modify `main`.
 
-## Goal
-Use SenseVoice for local ASR; Groq as primary translation provider and Gemini as fallback. Remove ML Kit translation and legacy OpenRouter/fallback plumbing. Preserve playback, subtitle presentation, batch SRT processing, cache behavior, and word explanation.
+## Target architecture
+- SenseVoice remains the local ASR engine.
+- Groq is the primary translation provider.
+- Native Gemini `generateContent` is the real fallback provider.
+- Player and Batch share one translator implementation.
+- Word explanation uses the same provider chain and key/model settings.
+- No ML Kit translation, OpenRouter, or user-configurable legacy fallback endpoint.
+- Preserve playback, cue timing, subtitle cache, background batch queue and SRT export.
 
-## Current verified baseline
-- Branch head: `9db1c78656a8b10a45764cccc333aaf8f0068324` (CI workflow enable commit).
-- Build run #10 previously succeeded and produced a debug APK artifact; that artifact predates this refactor and is not a validation of the target provider architecture.
-- Current source still references `MlKitOfflineTranslator`, legacy `fallback_keys/fallback_model/fallback_url` settings, and `HybridGroqTranslator` fallback behavior.
-- Player and batch pipelines currently instantiate the hybrid translator with ML Kit.
-- Word explainer currently reads Groq plus legacy fallback settings.
-- No refactor commit or new APK validation is recorded yet.
+## Verified baseline before this implementation
+- Branch head: `5afaf1242b6d8e78e3a2050a132a6bb6e70e1878`.
+- GitHub Actions run #26: `46767651759`, commit `5afaf1242b6d8e78e3a2050a132a6bb6e70e1878`, conclusion `success`.
+- Job `build` completed successfully, including `Build debug APK` and `Upload artifact`.
+- Artifact: `nextplayer-sub-debug-apk`, ID `15550432787`, size 169,389,809 bytes, SHA-256 `aa6cf3f13f67e259925e334ba750314be517b36241f40b2693f22a3b39912e88`, expires 2026-12-15.
+- This is a pre-unification baseline, not the final test APK.
 
-## Work plan / acceptance checklist
-- [ ] Inspect the current translator/provider implementation, settings UI/data models, Gemini implementation or API patterns, and all call sites before coordinated edits.
-- [ ] Implement unified provider flow: Groq primary; Gemini fallback on appropriate failures or incomplete responses. Keep credentials optional per provider and avoid exposing keys in logs.
-- [ ] Remove ML Kit translator code and dependencies after verifying references are gone.
-- [ ] Remove legacy OpenRouter/fallback config and UI; migrate or safely preserve existing settings where feasible.
-- [ ] Route player, batch, and word-explainer requests through the agreed provider abstraction.
-- [ ] Preserve playback, cue/cache/SRT, batch queue and export, and word-explainer behavior.
-- [ ] Add/adjust tests for provider selection, fallback conditions, response parsing, and incomplete translation handling where test infrastructure allows.
-- [ ] Run source/reference checks and GitHub Actions build; diagnose logs and fix build failures.
-- [ ] Verify a fresh APK artifact exists for the refactor commit, then report commit, workflow, artifact and known limitations.
+## Implementation in progress
+- Rename the shared player/batch translator to `UnifiedSubtitleTranslator`.
+- Migrate Gemini settings to explicit `gemini_keys` / `gemini_model` preferences. Existing `fallback_keys` / `fallback_model` values are read as migration input; the old custom endpoint is removed.
+- Move word explanation HTTP calls into the shared Groq-first/Gemini-fallback translator.
+- Expose word explanation through `AiSubtitleProvider` and the paused-subtitle inspection dialog.
+- Correct the connection-test report's newline formatting.
+- Build verification for this source milestone is pending.
 
-## Handoff policy
-Update this file in the same commit or coordinated commits for each significant implementation milestone, major change, build/APK delivery, or important blocker. Include commit SHAs, test/build results (only verified facts), artifact details, next actions, and risks. Do not claim a build or test passed without evidence.
+## Verification checklist
+- [ ] Unified translator compiles and Player + Batch use it.
+- [ ] Word explainer is reachable from the Player subtitle inspection dialog and shares the provider chain.
+- [ ] ML Kit / OpenRouter / legacy endpoint references absent from active source and dependency catalog.
+- [ ] Groq primary and native Gemini fallback calls verified by actual API responses (requires user-configured keys; never log secrets).
+- [ ] GitHub Actions build succeeds for the implementation commit.
+- [ ] Fresh debug APK artifact exists for the final verified commit.
 
 ## Constraints
-- Only branch `Chatgpt_dev`; do not modify `main`.
-- No paid service, spending, or provisioning without explicit approval.
-- Never fabricate build, test, or artifact status.
-
-
-## Audit update — 2026-12-02 (verified source inspection)
-- Verified branch head before this update: `aed4bc16625eb844a6e6f3c18623cc57c0f047c3`; branch remains `Chatgpt_dev`.
-- Source audit confirms: `HybridGroqTranslator.kt` still performs Groq + configurable legacy endpoint + optional ML Kit; `AiSubtitleProviderImpl.kt` and `AiBatchManager.kt` construct it with `MlKitOfflineTranslator`; `SubtitleWordExplainer.kt` independently uses Groq then legacy fallback.
-- `AiKeySettings` and `AiSettingsForm.kt` expose legacy fallback key/model/URL fields. `ApiKeySettingsStore.kt` persists those legacy values and custom prompt/glossary. App Gradle still includes ML Kit Translate 17.0.3 and Language ID 17.0.6.
-- Gemini provider/configuration and migration have not yet been implemented. No refactor APK is verified.
-- Risk: coordinated migration touches provider interface/settings UI/store/translation/player/batch/word-explainer and dependencies. Avoid partial removals that break the pipeline. Existing keys should be preserved safely during transition; do not log secrets.
-- Next safe milestone: implement a unified translator with explicit Groq primary and Gemini fallback, settings migration (Gemini API key), testConnection diagnostics, then route player/batch/explainer and remove old fallback/ML Kit references/dependencies after callsite checks.
-- Verification in this audit: GitHub source files fetched and inspected; no source code tests or build run performed in this update.
+- Only `Chatgpt_dev`; never touch `main`.
+- No paid provisioning or spending without explicit approval.
+- Never claim a build, test, provider call, or artifact is verified without evidence.

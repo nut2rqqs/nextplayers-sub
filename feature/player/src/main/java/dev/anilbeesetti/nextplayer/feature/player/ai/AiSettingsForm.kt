@@ -38,9 +38,8 @@ fun AiSettingsForm(
     val initial = remember { provider.loadSettings() }
     var groqKeys by remember { mutableStateOf(initial.groqKeys) }
     var groqModel by remember { mutableStateOf(initial.groqModel) }
-    var fbKeys by remember { mutableStateOf(initial.fallbackKeys) }
-    var fbModel by remember { mutableStateOf(initial.fallbackModel) }
-    var fbUrl by remember { mutableStateOf(initial.fallbackUrl) }
+    var geminiKeys by remember { mutableStateOf(initial.geminiKeys) }
+    var geminiModel by remember { mutableStateOf(initial.geminiModel) }
     var prompt by remember { mutableStateOf(initial.customPrompt) }
     var preset by remember { mutableStateOf(initial.contextPreset) }
     var glossary by remember { mutableStateOf(initial.glossary) }
@@ -52,9 +51,8 @@ fun AiSettingsForm(
     fun current() = AiKeySettings(
         groqKeys = groqKeys,
         groqModel = groqModel,
-        fallbackKeys = fbKeys,
-        fallbackModel = fbModel,
-        fallbackUrl = fbUrl,
+        geminiKeys = geminiKeys,
+        geminiModel = geminiModel,
         customPrompt = prompt,
         contextPreset = preset,
         glossary = glossary,
@@ -123,16 +121,16 @@ fun AiSettingsForm(
 
         Text("Gemini (สำรองจาก Groq)", style = MaterialTheme.typography.titleSmall)
         OutlinedTextField(
-            value = fbKeys,
-            onValueChange = { fbKeys = it; saved = false },
+            value = geminiKeys,
+            onValueChange = { geminiKeys = it; saved = false },
             label = { Text("Gemini API keys") },
             visualTransformation = keyTransformation,
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
-            value = fbModel,
-            onValueChange = { fbModel = it; saved = false },
+            value = geminiModel,
+            onValueChange = { geminiModel = it; saved = false },
             label = { Text("Gemini model (เช่น gemini-2.5-flash)") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),

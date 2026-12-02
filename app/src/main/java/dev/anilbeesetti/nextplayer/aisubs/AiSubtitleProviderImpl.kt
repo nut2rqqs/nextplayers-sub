@@ -6,11 +6,14 @@ import dev.anilbeesetti.nextplayer.aisubs.asr.SenseVoicePipeline
 import dev.anilbeesetti.nextplayer.aisubs.batch.AiBatchManager
 import dev.anilbeesetti.nextplayer.aisubs.data.model.ModelDownloadManager
 import dev.anilbeesetti.nextplayer.aisubs.data.settings.ApiKeySettingsStore
-import dev.anilbeesetti.nextplayer.aisubs.data.translation.HybridGroqTranslator
+import dev.anilbeesetti.nextplayer.aisubs.data.translation.UnifiedSubtitleTranslator
+import dev.anilbeesetti.nextplayer.aisubs.data.translation.SubtitleWordExplainer
+import dev.anilbeesetti.nextplayer.aisubs.domain.model.SubtitleCue
 import dev.anilbeesetti.nextplayer.feature.player.ai.AiCue
 import dev.anilbeesetti.nextplayer.feature.player.ai.AiDisplaySettings
 import dev.anilbeesetti.nextplayer.feature.player.ai.AiKeySettings
 import dev.anilbeesetti.nextplayer.feature.player.ai.AiSubtitleProvider
+import dev.anilbeesetti.nextplayer.feature.player.ai.AiWordExplanation
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicLong
@@ -42,9 +45,8 @@ class AiSubtitleProviderImpl(context: Context) : AiSubtitleProvider {
     private val settingsStore = ApiKeySettingsStore(appContext)
     private val modelDir = File(appContext.filesDir, "sensevoice").apply { mkdirs() }
     private val downloader = ModelDownloadManager(modelDir)
-    private val translator = HybridGroqTranslator(
-        settingsStore = settingsStore,
-    )
+    private val translator = UnifiedSubtitleTranslator(settingsStore)
+    private val wordExplainer = SubtitleWordExplainer(translator)
     private val prefs = appContext.getSharedPreferences("ai_subs_ui", Context.MODE_PRIVATE)
 
     private val _enabled = MutableStateFlow(prefs.getBoolean(KEY_ENABLED, false))
@@ -168,13 +170,20 @@ class AiSubtitleProviderImpl(context: Context) : AiSubtitleProvider {
     override fun loadSettings() = AiKeySettings(
         groqKeys = settingsStore.getRawGroqKeysText(),
         groqModel = settingsStore.getGroqModel(),
-        fallbackKeys = settingsStore.getRawFallbackKeysText(),
-        fallbackModel = settingsStore.getFallbackModel(),
-        fallbackUrl = settingsStore.getFallbackEndpoint(),
+        geminiKeys = settingsStore.getRawGeminiKeysText(),
+        geminiModel = settingsStore.getGeminiModel(),
         customPrompt = settingsStore.getRawCustomPrompt(),
         contextPreset = settingsStore.getContextPreset(),
         glossary = settingsStore.getGlossaryText(),
     )
+
+    override suspend fun explainCue(cue: AiCue): AiWordExplanation {
+        val result = wordExplainer.explainCue(
+            SubtitleCue(0, cue.startMs, cue.endMs, cue.sourceText, cue.translatedText)
+        )
+        AiLog.i("word explanation completed")
+        return AiWordExplanation(result.reading, result.meaningThai, result.vocabList)
+    }
 
     override suspend fun testConnection(): String =
         runCatching { translator.testConnection() }.getOrElse { "ผิดพลาด: ${it.message}" }
@@ -184,9 +193,8 @@ class AiSubtitleProviderImpl(context: Context) : AiSubtitleProvider {
         settingsStore.saveSettings(
             groqKeysRaw = settings.groqKeys,
             groqModel = settings.groqModel,
-            fallbackKeysRaw = settings.fallbackKeys,
-            fallbackModel = settings.fallbackModel,
-            fallbackUrl = settings.fallbackUrl,
+            geminiKeysRaw = settings.geminiKeys,
+            geminiModel = settings.geminiModel,
             customPrompt = settings.customPrompt,
             contextPreset = settings.contextPreset,
             glossary = settings.glossary,
