@@ -105,15 +105,17 @@ class UnifiedSubtitleTranslator(
             lines += "Gemini: ยังไม่ได้ตั้งค่า"
         } else {
             var success: String? = null
+            var lastGeminiCode = -1
             for ((index, key) in fb.apiKeys.withIndex()) {
                 val out = callGemini(key, fb.modelId, sample, emptyList())
+                lastGeminiCode = lastHttpCode
                 if (out.isNotEmpty()) {
                     success = out.values.first()
                     lines += "Gemini (${fb.modelId}): OK (key ${index + 1}/${fb.apiKeys.size}) → $success"
                     break
                 }
             }
-            if (success == null) lines += "Gemini (${fb.modelId}): ล้มเหลว (ลอง ${fb.apiKeys.size} key; ตรวจ key/model หรือเครือข่าย)"
+            if (success == null) lines += "Gemini (${fb.modelId}): ล้มเหลว HTTP $lastGeminiCode (ลอง ${fb.apiKeys.size} key)"
         }
         lines.joinToString("\n")
     }
@@ -214,7 +216,7 @@ Do not add markdown fences or text outside JSON.""".trimIndent()
         runCatching { json.parseToJsonElement(cleanJson(content)).jsonObject }.isSuccess
 
     private fun cleanJson(content: String): String =
-        cleanJson(content)
+        content.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
 
     private fun callGemini(
         key: String,
