@@ -91,8 +91,11 @@ interface AiSubtitleProvider {
 
     fun updateDisplay(value: AiDisplaySettings)
 
-    /** Called when the playing video changes (null = nothing playing). */
+    /** Called when the playing video changes (null = explicitly clear the current media). */
     fun onMediaChanged(uri: Uri?)
+
+    /** Player UI detached; the active subtitle job must remain alive. */
+    fun onPlayerDetached() = Unit
 
     /** Called when the user jumps to another position. */
     fun onSeek(positionMs: Long)
