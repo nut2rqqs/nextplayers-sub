@@ -97,7 +97,8 @@ class SenseVoicePipeline(
 
         activeJob = scope.launch(Dispatchers.Default) {
             // ASR and translation run in parallel: ASR never waits for the network.
-            val translateChannel = kotlinx.coroutines.channels.Channel<SubtitleCue>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+            // Backpressure keeps long videos from accumulating an unbounded number of cues in RAM.
+            val translateChannel = kotlinx.coroutines.channels.Channel<SubtitleCue>(capacity = 12)
             val translateJob = launch(Dispatchers.IO) {
                 val history = ArrayDeque<String>(4)
                 while (true) {
@@ -134,10 +135,10 @@ class SenseVoicePipeline(
                             stream.release()
                         }
 
-                        if (text.isNotEmpty()) {
+                        if (text.any { it.isLetterOrDigit() }) {
                             val cue = SubtitleCue(seg.startMs.toInt(), seg.startMs, seg.endMs, text) // id = startMs: stable across seeks
                             upsertCue(cue)
-                            translateChannel.trySend(cue)
+                            translateChannel.send(cue)
                             _statusText.value = "ถอดเสียงล่วงหน้าได้ ${_cues.value.size} ประโยค"
                         }
                     }
